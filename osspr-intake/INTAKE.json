@@ -1,0 +1,63 @@
+[
+  {
+    "upstream_repo": "mikedh/trimesh",
+    "head_sha": "6c158cce226500fc64b12acd265af0cf01d1c212",
+    "file": "trimesh/exchange/stl.py",
+    "function": "export_stl_ascii",
+    "native_test_cmd": "python3 -m pytest tests/test_stl.py",
+    "bench_cmd": "python3 osspr-intake/harness/stl_ascii_export_peakmem.py",
+    "metric_kind": "peak_memory_bytes",
+    "baseline_value": 73456436,
+    "baseline_noise_pct": 0.0,
+    "metric_benchmark": "python3 osspr-intake/harness/stl_ascii_export_peakmem.py",
+    "labeled_data": null,
+    "tests_pass_on_baseline": true,
+    "workload": "ASCII export of models/counter.unitsmm.STL (83750 faces, process=False) after face normals are cached.",
+    "notes": "The exporter repeats one format string per face and calls str.format with every coordinate unpacked (formatter.format(*blob.reshape(-1))), on top of an (n, 4, 3) float64 scratch blob. Traced peak is 73456436 bytes while the ASCII result is about 24 MB, so a writer that streams the same text can drop well over 1 MiB. Five separate processes returned this same peak, so the full spread (max-min)/median is 0. Overlap: open PRs and PRs merged since 2026-10-12 do not touch trimesh/exchange/stl.py. dexhunter PRs are geometry vertex normals (#2652, closed), curvature (#2584), and proximity nearby_faces (#2579). Skipped OBJ loading, triangles.mass_properties, graph.py (open #2580), and ply/gltf (recent merges and open PRs). No open issue says this exporter is being refactored or removed."
+  },
+  {
+    "upstream_repo": "mikedh/trimesh",
+    "head_sha": "6c158cce226500fc64b12acd265af0cf01d1c212",
+    "file": "trimesh/exchange/stl.py",
+    "function": "load_stl_ascii",
+    "native_test_cmd": "python3 -m pytest tests/test_stl.py",
+    "bench_cmd": "python3 osspr-intake/harness/stl_ascii_load_peakmem.py",
+    "metric_kind": "peak_memory_bytes",
+    "baseline_value": 154462560,
+    "baseline_noise_pct": 0.0,
+    "metric_benchmark": "python3 osspr-intake/harness/stl_ascii_load_peakmem.py",
+    "labeled_data": null,
+    "tests_pass_on_baseline": true,
+    "workload": "Parse the ASCII STL exported from models/counter.unitsmm.STL (83750 faces, about 24 MB of text, 251250 corners).",
+    "notes": "load_stl_ascii lowercases a second full copy of the file, splits every vertex and normal line into its own string, then joins those strings for np.fromstring. Traced peak is 154462560 bytes on a ~24 MB file; removing the duplicate lowercased text alone is far more than 1 MiB, and a single-pass parse can keep the same vertex and normal arrays. Five processes returned this identical peak, so the full spread is 0. Overlap: stl.py is not in the open PR list or in PRs merged since 2026-10-12. Not dexhunter's geometry, curvature, or proximity work, and not the excluded OBJ or mass_properties paths. No open issue says the ASCII loader is being refactored or removed."
+  },
+  {
+    "upstream_repo": "mikedh/trimesh",
+    "head_sha": "6c158cce226500fc64b12acd265af0cf01d1c212",
+    "file": "trimesh/grouping.py",
+    "function": "merge_vertices",
+    "native_test_cmd": "python3 -m pytest tests/test_grouping.py tests/test_merge.py",
+    "bench_cmd": "python3 osspr-intake/harness/merge_vertices_peakmem.py",
+    "metric_kind": "peak_memory_bytes",
+    "baseline_value": 31995398,
+    "baseline_noise_pct": 0.0,
+    "metric_benchmark": "python3 osspr-intake/harness/merge_vertices_peakmem.py",
+    "labeled_data": null,
+    "tests_pass_on_baseline": true,
+    "workload": "Weld duplicated corners of models/counter.unitsmm.STL loaded with process=False (251250 vertices down to 41837).",
+    "notes": "merge_vertices quantizes positions through several full copies (scale, column_stack, round().astype) before unique_rows. Traced peak is 31995398 bytes against a ~6 MB vertex buffer, so fusing that quantize inside this function can save multiple megabytes and still produce the same welded mesh. Five processes returned this identical peak, so the full spread is 0. Overlap: grouping.py is not touched by open PRs or by PRs merged since 2026-10-12. Skipped group_distance because open issue #1193 is about its grouping results. Not dexhunter's existing PRs and not triangles.mass_properties. No open issue says merge_vertices is being refactored or removed."
+  },
+  {
+    "upstream_repo": "mikedh/trimesh",
+    "head_sha": "6c158cce226500fc64b12acd265af0cf01d1c212",
+    "file": "trimesh/remesh.py",
+    "function": "subdivide_loop",
+    "native_test_cmd": "python3 -m pytest tests/test_remesh.py -k \"not test_loop_correct\"",
+    "bench_cmd": "python3 osspr-intake/harness/subdivide_loop_runtime.py",
+    "baseline_median_ms": 209.119074,
+    "baseline_noise_pct": 15.675142,
+    "tests_pass_on_baseline": true,
+    "workload": "One default loop-subdivision iteration of models/cycloidal.ply (43368 faces, multiple bodies), the mesh used by tests/test_remesh.py.",
+    "notes": "On this multi-body mesh subdivide_loop re-enters per component and builds adjacency with graph.neighbors (Python sets) plus zip_longest(*neighbors). A profile of this workload puts about 80 ms in neighbors inside a ~210 ms call, so a vectorized adjacency written in subdivide_loop can save well over 10 ms with the same vertices and faces. Baseline is the median of 5 warmed process runs; noise is the full spread (max-min)/median. Overlap: remesh.py is not in open PRs or PRs merged since 2026-10-12. Skipped subdivide_to_size because open issue #1731 is about its shared-edge behavior, and skipped editing graph.py because open PR #2580 adds to it. test_loop_correct is left out of native_test_cmd because it needs optional rtree via contains(); the other subdivide_loop tests passed. Not dexhunter's geometry, curvature, or proximity PRs."
+  }
+]
